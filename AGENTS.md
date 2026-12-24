@@ -28,3 +28,6 @@ use the editor.
   own key and store it in Secrets.
 - **Secrets.** Lovable manages them. Do not put secret values in the repo.
 <!-- LOVABLE:END -->
+
+## Architecture
+- File transfers are peer-to-peer over a WebRTC data channel (`src/lib/transfer.ts`); Lovable Cloud Realtime broadcast is used only for signaling. Never route file bytes through the server or storage: files must arrive byte-identical and unlimited in size.
