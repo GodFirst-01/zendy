@@ -174,7 +174,7 @@ function Index() {
                 <div className="mt-2 grid grid-cols-[minmax(0,1fr)_auto] gap-2">
                   <Input
                     id="join-code"
-                    placeholder="Code à 6 caractères"
+                    placeholder="Code"
                     value={code}
                     onChange={(e) => onCodeChange(e.target.value)}
                     maxLength={CODE_LENGTH + 2}
