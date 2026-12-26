@@ -76,6 +76,43 @@ export function SessionView({ code }: { code: string }) {
   const items = session?.items ?? [];
   const active = items.some((i) => i.status === "transferring");
 
+  const pending = items.filter(
+    (i) => i.kind === "file" && (i.status === "queued" || i.status === "transferring"),
+  );
+  const pendingCount = pending.length;
+  const pendingBytes = pending.reduce((sum, i) => sum + i.size - i.transferred, 0);
+
+  // Prévient quand les appareils se relient ou se séparent.
+  const wasConnected = useRef(false);
+  useEffect(() => {
+    if (connected && !wasConnected.current) toast.success("Appareils reliés");
+    if (!connected && wasConnected.current) {
+      toast.warning("Liaison interrompue. Reconnexion automatique…");
+    }
+    wasConnected.current = connected;
+  }, [connected]);
+
+  // Prévient à chaque fichier ou texte reçu.
+  const announced = useRef(new Set<string>());
+  useEffect(() => {
+    for (const it of items) {
+      if (it.dir !== "in" || it.status !== "done" || announced.current.has(it.id)) continue;
+      announced.current.add(it.id);
+      toast.success(it.kind === "text" ? "Texte reçu" : `Reçu : ${it.name.split("/").pop() ?? it.name}`);
+      if ("vibrate" in navigator) navigator.vibrate(80);
+    }
+  });
+
+  // Affiche l'avancement dans le titre de l'onglet.
+  useEffect(() => {
+    if (!pendingCount) return;
+    const previous = document.title;
+    document.title = `${pendingCount} transfert${pendingCount > 1 ? "s" : ""} en cours — Fluxo`;
+    return () => {
+      document.title = previous;
+    };
+  }, [pendingCount]);
+
   // Empêche la mise en veille de l'écran pendant un transfert.
   useEffect(() => {
     if (!active || !("wakeLock" in navigator)) return;
@@ -373,6 +410,13 @@ export function SessionView({ code }: { code: string }) {
                 )}
               </div>
             </div>
+            {pendingCount > 0 && (
+              <p className="border-b px-4 py-2 text-sm text-muted-foreground" role="status">
+                {pendingCount} fichier{pendingCount > 1 ? "s" : ""} en cours ·{" "}
+                {formatBytes(pendingBytes)} restants
+                {!connected && " · reprise dès la reconnexion"}
+              </p>
+            )}
             {shown.length === 0 ? (
               <p className="p-10 text-center text-sm text-muted-foreground">
                 Aucun transfert pour le moment. Les fichiers envoyés et reçus apparaîtront ici.

@@ -49,6 +49,7 @@ interface Incoming {
   bufSize: number;
 }
 
+const INTERRUPTED = "Connexion interrompue";
 const newId = () => crypto.randomUUID();
 
 /**
@@ -294,6 +295,15 @@ export class PeerSession {
     dc.onopen = () => {
       if (this.dc !== dc) return;
       this.state = "connected";
+      // Reprise automatique des envois coupés par une perte de connexion.
+      for (const it of this.items) {
+        if (it.dir === "out" && it.status === "error" && it.error === INTERRUPTED) {
+          it.status = "queued";
+          it.transferred = 0;
+          it.speed = 0;
+          delete it.error;
+        }
+      }
       this.send({ t: "hello", name: this.name });
       void this.detectRoute();
       this.notify();
@@ -339,7 +349,7 @@ export class PeerSession {
       if (it.status === "transferring") {
         it.status = "error";
         it.speed = 0;
-        it.error = "Connexion interrompue";
+        it.error = INTERRUPTED;
       }
     }
     this.notify();
@@ -482,6 +492,8 @@ export class PeerSession {
         this.peerName = msg.name;
         break;
       case "meta":
+        // Un renvoi remplace la tentative précédente du même fichier.
+        this.items = this.items.filter((i) => i.id !== msg.id);
         this.incoming = {
           item: {
             id: msg.id,
