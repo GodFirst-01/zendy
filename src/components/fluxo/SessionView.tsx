@@ -17,6 +17,7 @@ import {
   Link2,
   Loader2,
   RotateCcw,
+  ScanLine,
   Send,
   Share2,
   Trash2,
@@ -24,7 +25,9 @@ import {
   Wifi,
   X,
 } from "lucide-react";
+import { useNavigate } from "@tanstack/react-router";
 import { Logo } from "@/components/fluxo/Logo";
+import { QrScannerDialog } from "@/components/fluxo/QrScannerDialog";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -48,6 +51,18 @@ export function SessionView({ code }: { code: string }) {
   const [dragging, setDragging] = useState(false);
   const [filter, setFilter] = useState<Filter>("all");
   const [text, setText] = useState("");
+  const [scanning, setScanning] = useState(false);
+  const navigate = useNavigate();
+  const host = link ? new URL(link).host : "";
+
+  const onScanned = (scanned: string) => {
+    setScanning(false);
+    if (scanned === code) {
+      toast.info("C'est le QR code de cet appareil. Scannez-le avec l'autre appareil.");
+      return;
+    }
+    void navigate({ to: "/s/$code", params: { code: scanned } });
+  };
   const fileInput = useRef<HTMLInputElement>(null);
   const folderInput = useRef<HTMLInputElement>(null);
 
@@ -183,10 +198,26 @@ export function SessionView({ code }: { code: string }) {
           ) : (
             <section className="rounded-2xl border bg-card p-5 text-center">
               <h1 className="text-xl font-semibold">Reliez votre autre appareil</h1>
-              <p className="mt-1 text-sm text-muted-foreground">
-                Scannez ce QR code avec l'appareil photo du téléphone, ou ouvrez Fluxo et saisissez
-                le code.
-              </p>
+              <ol className="mt-3 space-y-2 text-left text-sm text-muted-foreground">
+                <li className="grid grid-cols-[auto_minmax(0,1fr)] gap-2.5">
+                  <span className="grid size-5 place-items-center rounded-full bg-primary text-xs font-bold text-primary-foreground">
+                    1
+                  </span>
+                  <span>
+                    Sur l'autre appareil, ouvrez{" "}
+                    <strong className="font-semibold text-foreground [overflow-wrap:anywhere]">{host || "Fluxo"}</strong>
+                  </span>
+                </li>
+                <li className="grid grid-cols-[auto_minmax(0,1fr)] gap-2.5">
+                  <span className="grid size-5 place-items-center rounded-full bg-primary text-xs font-bold text-primary-foreground">
+                    2
+                  </span>
+                  <span>
+                    Touchez <strong className="font-semibold text-foreground">Scanner un QR code</strong>{" "}
+                    et visez cet écran, ou saisissez le code ci-dessous
+                  </span>
+                </li>
+              </ol>
               <div className="mx-auto mt-5 w-fit rounded-2xl bg-foreground p-3">
                 {link ? (
                   <QRCodeSVG
@@ -227,6 +258,15 @@ export function SessionView({ code }: { code: string }) {
                     Partager
                   </Button>
                 )}
+              </div>
+              <div className="mt-5 border-t pt-4">
+                <p className="text-sm text-muted-foreground">
+                  L'autre appareil affiche déjà un QR code ?
+                </p>
+                <Button className="mt-2 w-full rounded-full" onClick={() => setScanning(true)}>
+                  <ScanLine className="size-4" />
+                  Scanner son QR code
+                </Button>
               </div>
               <p className="mt-5 flex items-center justify-center gap-2 text-sm text-muted-foreground">
                 <Loader2 className="size-4 animate-spin text-primary" />
@@ -347,6 +387,7 @@ export function SessionView({ code }: { code: string }) {
           </section>
         </div>
       </main>
+      <QrScannerDialog open={scanning} onOpenChange={setScanning} onCode={onScanned} />
     </div>
   );
 }

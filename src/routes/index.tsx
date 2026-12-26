@@ -8,12 +8,14 @@ import {
   Lock,
   MessageSquareText,
   QrCode,
+  ScanLine,
   ServerOff,
   Smartphone,
   Sparkles,
   Infinity as InfinityIcon,
 } from "lucide-react";
 import { Logo } from "@/components/fluxo/Logo";
+import { QrScannerDialog } from "@/components/fluxo/QrScannerDialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { CODE_LENGTH, isValidCode, makeCode, normalizeCode } from "@/lib/format";
@@ -84,20 +86,31 @@ const features = [
 ];
 
 const steps = [
-  { n: "01", title: "Ouvrez Fluxo", text: "Sur l'ordinateur, démarrez un transfert." },
-  { n: "02", title: "Reliez le mobile", text: "Scannez le QR code affiché ou saisissez le code." },
+  { n: "01", title: "Ouvrez Fluxo", text: "Sur vos deux appareils, ordinateur et téléphone." },
+  {
+    n: "02",
+    title: "Reliez-les",
+    text: "Affichez le QR code sur l'un, scannez-le avec l'autre. Ou saisissez le code.",
+  },
   { n: "03", title: "Envoyez", text: "Déposez vos fichiers : ils arrivent dans les deux sens." },
 ];
 
 function Index() {
   const navigate = useNavigate();
   const [code, setCode] = useState("");
+  const [scanning, setScanning] = useState(false);
   const valid = isValidCode(code);
 
   const start = () => void navigate({ to: "/s/$code", params: { code: makeCode() } });
   const join = (e: FormEvent) => {
     e.preventDefault();
     if (valid) void navigate({ to: "/s/$code", params: { code } });
+  };
+  const onCodeChange = (value: string) => {
+    const next = normalizeCode(value);
+    setCode(next);
+    // Le code complet suffit : inutile d'appuyer sur un bouton.
+    if (isValidCode(next)) void navigate({ to: "/s/$code", params: { code: next } });
   };
 
   return (
@@ -111,47 +124,75 @@ function Index() {
       </header>
 
       <main className="relative">
-        <section className="mx-auto grid max-w-6xl gap-12 px-5 pb-20 pt-10 lg:grid-cols-[1.1fr_0.9fr] lg:items-center lg:pt-20">
+        <section className="mx-auto grid max-w-6xl gap-12 px-5 pb-20 pt-2 sm:pt-10 lg:grid-cols-[1.1fr_0.9fr] lg:items-center lg:pt-20">
           <div>
-            <p className="inline-flex items-center gap-2 rounded-full border bg-card px-3 py-1 text-xs font-medium text-muted-foreground">
+            <p className="hidden items-center gap-2 rounded-full border sm:inline-flex bg-card px-3 py-1 text-xs font-medium text-muted-foreground">
               <span className="size-1.5 rounded-full bg-primary" />
               Ordinateur ↔ mobile, dans les deux sens
             </p>
-            <h1 className="mt-6 text-4xl font-semibold leading-[1.05] sm:text-6xl">
+            <h1 className="text-3xl font-semibold leading-[1.1] sm:mt-6 sm:text-6xl sm:leading-[1.05]">
               Vos gros fichiers, d'un écran à l'autre,{" "}
               <span className="text-gradient-primary">sans rien perdre.</span>
             </h1>
-            <p className="mt-6 max-w-xl text-lg text-muted-foreground">
+            <p className="mt-6 hidden max-w-xl text-lg text-muted-foreground sm:block">
               Fluxo relie votre ordinateur et votre téléphone en quelques secondes et transfère
               photos, vidéos et dossiers en qualité d'origine, directement entre vos appareils.
             </p>
 
-            <div className="mt-9 flex flex-col gap-4 sm:flex-row sm:items-center">
-              <Button onClick={start} size="lg" className="h-13 rounded-full px-7 text-base shadow-glow">
-                Démarrer un transfert
-                <ArrowRight className="size-5" />
-              </Button>
-              <form onSubmit={join} className="flex items-center gap-2">
-                <Input
-                  aria-label="Code de session"
-                  placeholder="Code reçu"
-                  value={code}
-                  onChange={(e) => setCode(normalizeCode(e.target.value))}
-                  maxLength={CODE_LENGTH + 2}
-                  autoCapitalize="characters"
-                  autoComplete="off"
-                  spellCheck={false}
-                  className="h-13 w-40 rounded-full bg-card px-5 text-center font-mono text-base uppercase tracking-[0.25em] placeholder:font-sans placeholder:normal-case placeholder:tracking-normal"
-                />
-                <Button
-                  type="submit"
-                  variant="secondary"
-                  size="lg"
-                  disabled={!valid}
-                  className="h-13 rounded-full px-6"
+            <div className="mt-5 max-w-xl rounded-3xl border bg-card p-4 shadow-glow sm:mt-8 sm:p-5">
+              <h2 className="text-base font-semibold">Reliez vos deux appareils</h2>
+              <div className="mt-3 grid gap-3 sm:grid-cols-2">
+                <button
+                  type="button"
+                  onClick={start}
+                  className="flex items-center gap-3 rounded-2xl bg-primary p-4 text-left text-primary-foreground transition-opacity hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                 >
-                  Rejoindre
-                </Button>
+                  <QrCode className="size-8 shrink-0" strokeWidth={1.75} />
+                  <span className="min-w-0">
+                    <span className="block font-semibold">Afficher un QR code</span>
+                    <span className="block text-sm opacity-80">Sur le premier appareil</span>
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setScanning(true)}
+                  className="order-first flex items-center gap-3 rounded-2xl bg-secondary p-4 sm:order-none text-left text-secondary-foreground transition-colors hover:bg-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                >
+                  <ScanLine className="size-8 shrink-0 text-primary" strokeWidth={1.75} />
+                  <span className="min-w-0">
+                    <span className="block font-semibold">Scanner un QR code</span>
+                    <span className="block text-sm text-muted-foreground">
+                      Sur le deuxième appareil
+                    </span>
+                  </span>
+                </button>
+              </div>
+              <form onSubmit={join} className="mt-4 border-t pt-4">
+                <label htmlFor="join-code" className="text-sm text-muted-foreground">
+                  Ou saisissez le code affiché sur l'autre appareil
+                </label>
+                <div className="mt-2 grid grid-cols-[minmax(0,1fr)_auto] gap-2">
+                  <Input
+                    id="join-code"
+                    placeholder="Code à 6 caractères"
+                    value={code}
+                    onChange={(e) => onCodeChange(e.target.value)}
+                    maxLength={CODE_LENGTH + 2}
+                    autoCapitalize="characters"
+                    autoComplete="off"
+                    spellCheck={false}
+                    className="h-12 rounded-full bg-surface px-5 text-center font-mono text-base uppercase tracking-[0.25em] placeholder:font-sans placeholder:normal-case placeholder:tracking-normal"
+                  />
+                  <Button
+                    type="submit"
+                    variant="secondary"
+                    size="lg"
+                    disabled={!valid}
+                    className="h-12 rounded-full px-6"
+                  >
+                    Rejoindre
+                  </Button>
+                </div>
               </form>
             </div>
             <p className="mt-4 text-sm text-muted-foreground">
@@ -159,7 +200,7 @@ function Index() {
             </p>
           </div>
 
-          <div aria-hidden className="relative mx-auto w-full max-w-md">
+          <div aria-hidden className="relative mx-auto hidden w-full max-w-md lg:block">
             <div className="rounded-3xl border bg-card p-6 shadow-glow">
               <div className="flex items-center justify-between gap-4">
                 <div className="grid size-24 place-items-center rounded-2xl bg-surface">
@@ -226,12 +267,18 @@ function Index() {
               </p>
             </div>
             <Button onClick={start} size="lg" className="h-12 rounded-full px-7">
-              Démarrer un transfert
+              Afficher un QR code
               <ArrowRight className="size-5" />
             </Button>
           </div>
         </section>
       </main>
+
+      <QrScannerDialog
+        open={scanning}
+        onOpenChange={setScanning}
+        onCode={(scanned) => void navigate({ to: "/s/$code", params: { code: scanned } })}
+      />
 
       <footer className="border-t">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-5 py-6 text-sm text-muted-foreground">

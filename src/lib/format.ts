@@ -21,6 +21,14 @@ export function isValidCode(code: string): boolean {
   return code.length === CODE_LENGTH && [...code].every((c) => CODE_ALPHABET.includes(c));
 }
 
+/** Code contenu dans un QR code Fluxo (lien de session) ou saisi tel quel ; null sinon. */
+export function extractCode(raw: string): string | null {
+  const text = raw.trim();
+  const fromLink = /\/s\/([A-Za-z0-9]+)(?:[/?#]|$)/.exec(text)?.[1];
+  const candidate = (fromLink ?? text).toUpperCase();
+  return isValidCode(candidate) ? candidate : null;
+}
+
 export function formatBytes(bytes: number): string {
   if (!Number.isFinite(bytes) || bytes <= 0) return "0 o";
   const units = ["o", "Ko", "Mo", "Go", "To"];
