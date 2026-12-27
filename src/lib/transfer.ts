@@ -1,9 +1,14 @@
 import type { RealtimeChannel } from "@supabase/supabase-js";
 import { supabase } from "@/integrations/supabase/client";
 
-const CHUNK = 64 * 1024;
+/** Taille d'un message : la plus grande que les deux navigateurs acceptent, 64 Ko à défaut. */
+const CHUNK_MIN = 64 * 1024;
+const CHUNK_MAX = 256 * 1024;
+/** Le fichier est lu par gros blocs pour ne pas attendre le disque à chaque message. */
+const READ_BLOCK = 8 * 1024 * 1024;
+// Chrome ferme le canal au-delà de 16 Mo en attente : on reste nettement en dessous.
 const BUFFER_HIGH = 8 * 1024 * 1024;
-const BUFFER_LOW = 1024 * 1024;
+const BUFFER_LOW = 2 * 1024 * 1024;
 const CONSOLIDATE = 32 * 1024 * 1024;
 
 export type ConnState = "waiting" | "connecting" | "connected";
@@ -103,7 +108,7 @@ export class PeerSession {
         this.resetPeer();
       }
       this.sig("hello");
-    }, 2000);
+    }, 1000);
   }
 
   destroy() {
@@ -442,23 +447,33 @@ export class PeerSession {
     this.meter.set(item.id, { t: performance.now(), b: 0 });
     this.send({ t: "meta", id: item.id, name: item.name, size: item.size, mime: item.mime });
     this.notify();
+    const limit = this.pc?.sctp?.maxMessageSize ?? CHUNK_MIN;
+    const chunk = Math.max(CHUNK_MIN, Math.min(CHUNK_MAX, limit));
+    const alive = () =>
+      item.status === "transferring" && this.dc === dc && dc.readyState === "open";
     let offset = 0;
     try {
+      // Le bloc suivant est lu pendant que le bloc courant part.
+      let reading = file.slice(0, READ_BLOCK).arrayBuffer();
       while (offset < file.size) {
-        if (item.status !== "transferring") return;
-        if (this.dc !== dc || dc.readyState !== "open") return;
-        if (dc.bufferedAmount > BUFFER_HIGH) {
-          await this.waitForDrain(dc);
-          continue;
+        const block = await reading;
+        const nextStart = offset + block.byteLength;
+        if (nextStart < file.size) {
+          reading = file.slice(nextStart, nextStart + READ_BLOCK).arrayBuffer();
+          reading.catch(() => undefined);
         }
-        const buf = await file.slice(offset, offset + CHUNK).arrayBuffer();
-        if (item.status !== "transferring" || dc.readyState !== "open") return;
-        dc.send(buf);
-        offset += buf.byteLength;
-        item.transferred = offset;
-        this.measure(item);
-        this.notify();
+        for (let pos = 0; pos < block.byteLength; pos += chunk) {
+          while (alive() && dc.bufferedAmount > BUFFER_HIGH) await this.waitForDrain(dc);
+          if (!alive()) return;
+          const part = new Uint8Array(block, pos, Math.min(chunk, block.byteLength - pos));
+          dc.send(part);
+          item.transferred = offset + pos + part.byteLength;
+          this.measure(item);
+          this.notify();
+        }
+        offset = nextStart;
       }
+      if (!alive()) return;
       this.send({ t: "end", id: item.id });
     } catch (err) {
       console.warn("Envoi", err);
