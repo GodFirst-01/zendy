@@ -1,4 +1,4 @@
-import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useState, type FormEvent } from "react";
 import {
   ArrowRight,
@@ -12,8 +12,10 @@ import {
   ServerOff,
   Smartphone,
   Sparkles,
+  WifiOff,
   Infinity as InfinityIcon,
 } from "lucide-react";
+import { InstallPrompt } from "@/components/fluxo/InstallPrompt";
 import { Logo } from "@/components/fluxo/Logo";
 import { QrScannerDialog } from "@/components/fluxo/QrScannerDialog";
 import { Button } from "@/components/ui/button";
@@ -77,6 +79,11 @@ const features = [
     icon: FolderUp,
     title: "Envoi par lots",
     text: "Glissez plusieurs fichiers ou un dossier entier : ils partent les uns après les autres.",
+  },
+  {
+    icon: WifiOff,
+    title: "Mode hors ligne",
+    text: "Une fois Fluxo installé, reliez deux appareils du même Wi‑Fi sans aucun accès à Internet.",
   },
   {
     icon: MessageSquareText,
@@ -194,10 +201,22 @@ function Index() {
                   </Button>
                 </div>
               </form>
+              <div className="mt-4 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 border-t pt-4">
+                <div className="min-w-0">
+                  <p className="text-sm font-medium">Pas d'Internet ?</p>
+                  <p className="text-sm text-muted-foreground">
+                    Même Wi‑Fi ou partage de connexion, liaison en deux scans.
+                  </p>
+                </div>
+                <Button asChild variant="secondary" className="rounded-full">
+                  <Link to="/hors-ligne">
+                    <WifiOff className="size-4" />
+                    Mode hors ligne
+                  </Link>
+                </Button>
+              </div>
             </div>
-            <p className="mt-4 text-sm text-muted-foreground">
-              Gratuit, sans compte, sans installation.
-            </p>
+            <InstallPrompt />
           </div>
 
           <div aria-hidden className="relative mx-auto hidden w-full max-w-md lg:block">

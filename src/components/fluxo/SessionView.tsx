@@ -27,6 +27,7 @@ import {
 } from "lucide-react";
 import { useNavigate } from "@tanstack/react-router";
 import { Logo } from "@/components/fluxo/Logo";
+import { OfflinePairing } from "@/components/fluxo/OfflinePairing";
 import { QrScannerDialog } from "@/components/fluxo/QrScannerDialog";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
@@ -45,7 +46,8 @@ const routeLabel: Record<RouteKind, string> = {
 
 type Filter = "all" | "out" | "in";
 
-export function SessionView({ code }: { code: string }) {
+/** `code` vaut null en mode hors ligne : la liaison se fait alors par double scan. */
+export function SessionView({ code }: { code: string | null }) {
   const session = usePeerSession(code);
   const [link, setLink] = useState("");
   const [dragging, setDragging] = useState(false);
@@ -66,7 +68,7 @@ export function SessionView({ code }: { code: string }) {
   const fileInput = useRef<HTMLInputElement>(null);
   const folderInput = useRef<HTMLInputElement>(null);
 
-  useEffect(() => setLink(`${window.location.origin}/s/${code}`), [code]);
+  useEffect(() => setLink(code ? `${window.location.origin}/s/${code}` : ""), [code]);
   useEffect(() => {
     folderInput.current?.setAttribute("webkitdirectory", "");
   }, []);
@@ -87,10 +89,14 @@ export function SessionView({ code }: { code: string }) {
   useEffect(() => {
     if (connected && !wasConnected.current) toast.success("Appareils reliés");
     if (!connected && wasConnected.current) {
-      toast.warning("Liaison interrompue. Reconnexion automatique…");
+      toast.warning(
+        code
+          ? "Liaison interrompue. Reconnexion automatique…"
+          : "Liaison interrompue. Reliez à nouveau les appareils.",
+      );
     }
     wasConnected.current = connected;
-  }, [connected]);
+  }, [connected, code]);
 
   // Prévient à chaque fichier ou texte reçu.
   const announced = useRef(new Set<string>());
@@ -222,16 +228,20 @@ export function SessionView({ code }: { code: string }) {
                   <dt className="text-muted-foreground">Chiffrement</dt>
                   <dd>De bout en bout</dd>
                 </div>
-                <div className="flex justify-between gap-3">
-                  <dt className="text-muted-foreground">Code</dt>
-                  <dd className="font-mono tracking-widest">{code}</dd>
-                </div>
+                {code && (
+                  <div className="flex justify-between gap-3">
+                    <dt className="text-muted-foreground">Code</dt>
+                    <dd className="font-mono tracking-widest">{code}</dd>
+                  </div>
+                )}
                 <div className="flex justify-between gap-3">
                   <dt className="text-muted-foreground">Transféré</dt>
                   <dd>{formatBytes(totalDone)}</dd>
                 </div>
               </dl>
             </section>
+          ) : !code ? (
+            <OfflinePairing session={session} />
           ) : (
             <section className="rounded-2xl border bg-card p-5 text-center">
               <h1 className="text-xl font-semibold">Reliez votre autre appareil</h1>

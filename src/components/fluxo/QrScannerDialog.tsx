@@ -47,15 +47,19 @@ async function makeDecoder(): Promise<Decoder> {
 
 type Status = "starting" | "scanning" | "denied" | "unavailable";
 
-function Scanner({ onCode }: { onCode: (code: string) => void }) {
+type Parse = (raw: string) => string | null;
+
+function Scanner({ onCode, parse }: { onCode: (code: string) => void; parse: Parse }) {
   const video = useRef<HTMLVideoElement>(null);
   const handler = useRef(onCode);
+  const parser = useRef(parse);
   const [status, setStatus] = useState<Status>("starting");
   const [unknown, setUnknown] = useState(false);
 
   useEffect(() => {
     handler.current = onCode;
-  }, [onCode]);
+    parser.current = parse;
+  }, [onCode, parse]);
 
   useEffect(() => {
     let stopped = false;
@@ -94,7 +98,7 @@ function Scanner({ onCode }: { onCode: (code: string) => void }) {
           const raw = await decode(el).catch(() => null);
           if (stopped) return;
           if (raw) {
-            const code = extractCode(raw);
+            const code = parser.current(raw);
             if (code) {
               stopped = true;
               handler.current(code);
@@ -158,22 +162,26 @@ export function QrScannerDialog({
   open,
   onOpenChange,
   onCode,
+  parse = extractCode,
+  title = "Scanner le QR code",
+  description = "Visez le QR code affiché par Fluxo sur l'autre appareil. La connexion se fait toute seule.",
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onCode: (code: string) => void;
+  /** Reconnaît le contenu attendu ; par défaut, un code de session en ligne. */
+  parse?: Parse;
+  title?: string;
+  description?: string;
 }) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-sm rounded-3xl">
         <DialogHeader>
-          <DialogTitle>Scanner le QR code</DialogTitle>
-          <DialogDescription>
-            Visez le QR code affiché par Fluxo sur l'autre appareil. La connexion se fait toute
-            seule.
-          </DialogDescription>
+          <DialogTitle>{title}</DialogTitle>
+          <DialogDescription>{description}</DialogDescription>
         </DialogHeader>
-        {open && <Scanner onCode={onCode} />}
+        {open && <Scanner onCode={onCode} parse={parse} />}
       </DialogContent>
     </Dialog>
   );

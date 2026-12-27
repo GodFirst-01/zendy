@@ -1,5 +1,6 @@
 import type { RealtimeChannel } from "@supabase/supabase-js";
 import { supabase } from "@/integrations/supabase/client";
+import { decodeSignal, encodeSignal } from "@/lib/offline-signal";
 
 /** Taille d'un message : la plus grande que les deux navigateurs acceptent, 64 Ko à défaut. */
 const CHUNK_MIN = 64 * 1024;
@@ -67,6 +68,8 @@ export class PeerSession {
   route: RouteKind | null = null;
   items: TransferItem[] = [];
   signalReady = false;
+  /** Liaisons hors ligne qui ont échoué ou se sont coupées. */
+  failures = 0;
 
   private readonly id = newId();
   private channel: RealtimeChannel | null = null;
@@ -83,12 +86,14 @@ export class PeerSession {
   private destroyed = false;
 
   constructor(
-    private readonly code: string,
+    /** Code de session en ligne ; null en mode hors ligne (liaison par double scan). */
+    private readonly code: string | null,
     private readonly name: string,
     private readonly onChange: () => void,
   ) {}
 
   start() {
+    if (!this.code) return;
     const channel = supabase.channel(`fluxo-${this.code}`, {
       config: { broadcast: { self: false } },
     });
@@ -202,6 +207,62 @@ export class PeerSession {
     this.notify();
   }
 
+  // ---------- Liaison hors ligne : les deux descriptions s'échangent par QR codes ----------
+
+  /** Premier appareil : prépare la liaison et renvoie le contenu de son QR code. */
+  async createOfferCode(): Promise<string> {
+    const pc = this.createPc("local");
+    this.setupDc(pc.createDataChannel("fluxo", { ordered: true }));
+    await pc.setLocalDescription(await pc.createOffer());
+    return this.localCode(pc);
+  }
+
+  /** Second appareil : lit le QR code du premier et renvoie celui de la réponse. */
+  async acceptOfferCode(text: string): Promise<string> {
+    const offer = decodeSignal(text);
+    if (!offer || offer.type !== "offer") throw new Error("QR code invalide");
+    const pc = this.createPc("local");
+    pc.ondatachannel = (e) => {
+      if (this.pc === pc) this.setupDc(e.channel);
+    };
+    await pc.setRemoteDescription(offer);
+    await pc.setLocalDescription(await pc.createAnswer());
+    return this.localCode(pc);
+  }
+
+  /** Premier appareil : lit le QR code de réponse, la liaison s'établit. */
+  async acceptAnswerCode(text: string): Promise<void> {
+    const answer = decodeSignal(text);
+    const pc = this.pc;
+    if (!pc || !answer || answer.type !== "answer" || pc.signalingState !== "have-local-offer") {
+      throw new Error("QR code invalide");
+    }
+    await pc.setRemoteDescription(answer);
+  }
+
+  cancelPairing() {
+    if (this.state === "connected") return;
+    this.closePeer();
+    this.state = "waiting";
+    this.notify(true);
+  }
+
+  private async localCode(pc: RTCPeerConnection): Promise<string> {
+    if (pc.iceGatheringState !== "complete") {
+      await new Promise<void>((resolve) => {
+        const timer = setTimeout(resolve, 2500);
+        pc.addEventListener("icegatheringstatechange", () => {
+          if (pc.iceGatheringState === "complete") {
+            clearTimeout(timer);
+            resolve();
+          }
+        });
+      });
+    }
+    if (this.pc !== pc || !pc.localDescription) throw new Error("Liaison annulée");
+    return encodeSignal(pc.localDescription);
+  }
+
   // ---------- Signalisation ----------
 
   private sig(kind: Sig["kind"], data?: unknown) {
@@ -254,7 +315,10 @@ export class PeerSession {
   private createPc(peerId: string): RTCPeerConnection {
     this.closePeer();
     const pc = new RTCPeerConnection({
-      iceServers: [{ urls: ["stun:stun.l.google.com:19302", "stun:stun1.l.google.com:19302"] }],
+      // Hors ligne, seules les adresses du réseau local servent.
+      iceServers: this.code
+        ? [{ urls: ["stun:stun.l.google.com:19302", "stun:stun1.l.google.com:19302"] }]
+        : [],
     });
     this.pc = pc;
     this.peerId = peerId;
@@ -265,7 +329,12 @@ export class PeerSession {
     };
     pc.onconnectionstatechange = () => {
       if (this.pc !== pc) return;
-      if (["failed", "disconnected", "closed"].includes(pc.connectionState)) this.resetPeer();
+      // Hors ligne, la liaison attend le second scan : seule une vraie rupture compte.
+      const fatal =
+        this.code || this.state === "connected"
+          ? ["failed", "disconnected", "closed"]
+          : ["failed", "closed"];
+      if (fatal.includes(pc.connectionState)) this.resetPeer();
     };
     this.notify();
     return pc;
@@ -347,6 +416,7 @@ export class PeerSession {
 
   private resetPeer() {
     this.closePeer();
+    if (!this.code) this.failures++;
     this.state = "waiting";
     this.peerName = null;
     this.route = null;

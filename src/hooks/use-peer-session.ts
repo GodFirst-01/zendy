@@ -2,7 +2,7 @@ import { useEffect, useReducer, useRef } from "react";
 import { detectDeviceName } from "@/lib/format";
 import { PeerSession } from "@/lib/transfer";
 
-export function usePeerSession(code: string) {
+export function usePeerSession(code: string | null) {
   const [, bump] = useReducer((n: number) => n + 1, 0);
   const ref = useRef<PeerSession | null>(null);
 

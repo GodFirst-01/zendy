@@ -10,11 +10,17 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as HorsLigneRouteImport } from './routes/hors-ligne'
 import { Route as SCodeRouteImport } from './routes/s.$code'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const HorsLigneRoute = HorsLigneRouteImport.update({
+  id: '/hors-ligne',
+  path: '/hors-ligne',
   getParentRoute: () => rootRouteImport,
 } as any)
 const SCodeRoute = SCodeRouteImport.update({
@@ -25,27 +31,31 @@ const SCodeRoute = SCodeRouteImport.update({
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/hors-ligne': typeof HorsLigneRoute
   '/s/$code': typeof SCodeRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/hors-ligne': typeof HorsLigneRoute
   '/s/$code': typeof SCodeRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/hors-ligne': typeof HorsLigneRoute
   '/s/$code': typeof SCodeRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/s/$code'
+  fullPaths: '/' | '/hors-ligne' | '/s/$code'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/s/$code'
-  id: '__root__' | '/' | '/s/$code'
+  to: '/' | '/hors-ligne' | '/s/$code'
+  id: '__root__' | '/' | '/hors-ligne' | '/s/$code'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  HorsLigneRoute: typeof HorsLigneRoute
   SCodeRoute: typeof SCodeRoute
 }
 
@@ -56,6 +66,13 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/'
       preLoaderRoute: typeof IndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/hors-ligne': {
+      id: '/hors-ligne'
+      path: '/hors-ligne'
+      fullPath: '/hors-ligne'
+      preLoaderRoute: typeof HorsLigneRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/s/$code': {
@@ -70,6 +87,7 @@ declare module '@tanstack/react-router' {
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  HorsLigneRoute: HorsLigneRoute,
   SCodeRoute: SCodeRoute,
 }
 export const routeTree = rootRouteImport
