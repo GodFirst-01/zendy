@@ -31,3 +31,4 @@ use the editor.
 
 ## Architecture
 - File transfers are peer-to-peer over a WebRTC data channel (`src/lib/transfer.ts`); Lovable Cloud Realtime broadcast is used only for signaling. Never route file bytes through the server or storage: files must arrive byte-identical and unlimited in size.
+- Offline mode: `vite-plugin-pwa` (generateSW) is registered only from `src/lib/pwa.ts`, never in dev or Lovable previews. Offline pairing (`/hors-ligne`) exchanges compacted WebRTC descriptions by two QR scans (`src/lib/offline-signal.ts`) and uses no server; keep that path free of network calls.

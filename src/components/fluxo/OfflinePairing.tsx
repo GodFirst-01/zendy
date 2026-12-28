@@ -132,7 +132,7 @@ export function OfflinePairing({ session }: { session: PeerSession | null }) {
               ? "Scannez ce QR code avec le second appareil. Il affichera un QR code de réponse."
               : "Montrez ce QR code au premier appareil pour qu'il le scanne."}
           </p>
-          <div className="mx-auto mt-4 w-fit rounded-2xl bg-white p-3">
+          <div className="mx-auto mt-4 w-fit rounded-2xl bg-white p-3" data-qr={qr}>
             <QRCodeSVG value={qr} size={232} level="L" data-testid="offline-qr" />
           </div>
           {step === "offer" ? (
